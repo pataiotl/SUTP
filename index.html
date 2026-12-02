@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SUTstructor 2D — Structural Analysis &amp; Modeling</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Top Toolbar -->
+    <header id="top-toolbar" role="toolbar" aria-label="Main Structural Toolbar">
+      <div class="tb-group tb-brand">
+        <div class="brand-logo" title="SUTstructor 2D — Suranaree University of Technology Structural Mentor">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+            <path d="M4 20V6l8-3 8 3v14"></path>
+            <path d="M4 11h16"></path>
+            <circle cx="4" cy="20" r="1.5" fill="currentColor"></circle>
+            <circle cx="20" cy="20" r="1.5" fill="currentColor"></circle>
+            <circle cx="12" cy="3" r="1.5" fill="currentColor"></circle>
+          </svg>
+          <span class="brand-name">SUTstructor <span>2D</span></span>
+        </div>
+
+        <label class="tb-select-wrap" title="Load Structural Template">
+          <span class="tb-lbl">Template</span>
+          <select id="template-select" class="tb-select">
+            <option value="portal">2D Portal Frame</option>
+            <option value="continuous">Continuous Beam</option>
+            <option value="gable">Inclined Gable Frame</option>
+            <option value="pratt">2D Pratt Truss</option>
+            <option value="blank">Blank Canvas</option>
+          </select>
+        </label>
+
+        <div class="tb-file-btns">
+          <button id="btn-save-json" class="tb-btn" title="Save Model as JSON">Save</button>
+          <button id="btn-load-json" class="tb-btn" title="Load Model from JSON">Open</button>
+          <input id="file-load-input" type="file" accept=".json,.sut.json,application/json" hidden>
+          <button id="btn-export-csv" class="tb-btn" title="Export Analysis Results to CSV">CSV</button>
+        </div>
+      </div>
+
+      <div class="tb-sep"></div>
+
+      <div class="tb-group" role="group" aria-label="Diagram Mode">
+        <div class="seg-group" id="diagram-mode-group">
+          <button class="seg-btn" data-diag="model" title="Model Geometry &amp; Loads [1]">Model</button>
+          <button class="seg-btn" data-diag="disp" title="Deflected Shape δ [2]">δ</button>
+          <button class="seg-btn active" data-diag="M" title="Bending Moment Diagram M [3]">M</button>
+          <button class="seg-btn" data-diag="V" title="Shear Force Diagram V [4]">V</button>
+          <button class="seg-btn" data-diag="P" title="Axial Force Diagram P [5]">P</button>
+        </div>
+
+        <button id="btn-moment-conv" class="tb-btn tb-pill" title="Toggle Bending Moment Plotting Side">
+          M: Tension Side
+        </button>
+      </div>
+
+      <div class="tb-sep"></div>
+
+      <div class="tb-group" role="group" aria-label="Load Case and Overlays">
+        <label class="tb-select-wrap" title="Active Load Case / Combination">
+          <span class="tb-lbl">Case</span>
+          <select id="loadcase-select" class="tb-select">
+            <option value="DL">Case 1 (Dead)</option>
+            <option value="LL">Case 2 (Live)</option>
+            <option value="WL">Case 3 (Wind)</option>
+            <option value="COMB1">Comb 1: 1.2D + 1.6L</option>
+            <option value="ENVELOPE">Envelope (Max/Min)</option>
+          </select>
+        </label>
+
+        <div class="tb-toggles">
+          <button id="tog-loads" class="tb-btn active" title="Show Applied Loads">Loads</button>
+          <button id="tog-reactions" class="tb-btn active" title="Show Support Reactions">React</button>
+          <button id="tog-dofs" class="tb-btn" title="Show Global DOF Numbers on Canvas">DOF</button>
+          <button id="tog-labels" class="tb-btn active" title="Show Node/Member IDs">IDs</button>
+        </div>
+      </div>
+
+      <div class="tb-spacer"></div>
+
+      <div class="tb-group">
+        <button id="btn-undo" class="tb-btn" title="Undo [Ctrl+Z]" disabled>Undo</button>
+        <button id="btn-redo" class="tb-btn" title="Redo [Ctrl+Y]" disabled>Redo</button>
+        <button id="btn-theme" class="tb-btn" title="Toggle Light / Dark CAD Theme">Dark</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div id="workspace">
+      <!-- Left CAD Tool Rail -->
+      <aside id="tool-rail" aria-label="Drafting Tools">
+        <button class="tool-btn active" data-tool="select" title="Select / Window &amp; Crossing Box [V]">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M5 3l14 9-6 1.5-3 6z"></path>
+          </svg>
+          <span>Select</span>
+        </button>
+        <button class="tool-btn" data-tool="node" title="Place Node (Auto-Splits Members) [N]">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path>
+          </svg>
+          <span>Node</span>
+        </button>
+        <button class="tool-btn" data-tool="member" title="Draw Member (T-Junction Auto-Split) [M]">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="5" y1="19" x2="19" y2="5"></line>
+            <circle cx="5" cy="19" r="2.5" fill="currentColor"></circle>
+            <circle cx="19" cy="5" r="2.5" fill="currentColor"></circle>
+          </svg>
+          <span>Member</span>
+        </button>
+        <button class="tool-btn" data-tool="support" title="Assign Support to Node [S]">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 5l6 10H6z"></path>
+            <line x1="4" y1="19" x2="20" y2="19"></line>
+          </svg>
+          <span>Support</span>
+        </button>
+        <button class="tool-btn" data-tool="hinge" title="Toggle End Moment Release (Hinge) [H]">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="12" x2="9" y2="12"></line>
+            <circle cx="12" cy="12" r="3"></circle>
+            <line x1="15" y1="12" x2="21" y2="12"></line>
+          </svg>
+          <span>Hinge</span>
+        </button>
+        <button class="tool-btn" data-tool="load" title="Quick Apply Load on Click [L]">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="3" x2="12" y2="17"></line>
+            <polyline points="7 12 12 17 17 12"></polyline>
+            <line x1="4" y1="20" x2="20" y2="20"></line>
+          </svg>
+          <span>Load</span>
+        </button>
+
+        <div class="rail-sep"></div>
+
+        <button id="btn-zoom-fit" class="tool-btn" title="Zoom Extents [F]">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>
+          </svg>
+          <span>Fit</span>
+        </button>
+        <button id="btn-delete-sel" class="tool-btn danger" title="Delete Selected [Del]">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14H6L5 6"></path>
+            <path d="M10 11v6M14 11v6"></path>
+          </svg>
+          <span>Delete</span>
+        </button>
+      </aside>
+
+      <!-- Center CAD Canvas Area -->
+      <main id="canvas-wrap">
+        <canvas id="cad-canvas"></canvas>
+
+        <!-- Contextual Tool Options Strip -->
+        <div id="tool-options" class="floating-strip hidden"></div>
+
+        <!-- Solver Status / Error Toast -->
+        <div id="solver-banner" class="solver-banner hidden" role="status"></div>
+
+        <!-- Interactive Diagram Crosshair Tooltip -->
+        <div id="diagram-tooltip" class="diagram-tooltip hidden"></div>
+
+        <!-- Canvas Legend -->
+        <div id="canvas-legend" class="canvas-legend"></div>
+      </main>
+
+      <!-- Right Contextual Properties Inspector -->
+      <aside id="inspector-panel" aria-label="Properties Inspector">
+        <div class="panel-header">
+          <span class="panel-title">Properties Inspector</span>
+          <button id="btn-toggle-inspector" class="icon-btn" title="Collapse/Expand Inspector">&#x276F;</button>
+        </div>
+        <div id="inspector-content" class="panel-body"></div>
+      </aside>
+    </div>
+
+    <!-- Collapsible Bottom Results & Matrix Inspector Drawer -->
+    <section id="results-drawer" class="collapsed" aria-label="Intermediate Results and Matrix Inspector">
+      <div id="drawer-resizer" title="Drag to resize drawer"></div>
+      <div class="drawer-header">
+        <button id="drawer-toggle-btn" class="drawer-toggle-btn" title="Expand / Collapse Results &amp; Matrix Inspector">
+          <span class="chevron">&#x25B2;</span>
+          <span>Intermediate Results &amp; Matrix Inspector</span>
+        </button>
+        <div class="drawer-tabs" role="tablist">
+          <button class="drawer-tab active" data-tab="matrices" role="tab">DOF Map &amp; Matrices</button>
+          <button class="drawer-tab" data-tab="displacements" role="tab">Nodal Displacements</button>
+          <button class="drawer-tab" data-tab="reactions" role="tab">Support Reactions</button>
+          <button class="drawer-tab" data-tab="forces" role="tab">Member Forces &amp; Stations</button>
+        </div>
+        <div class="drawer-meta" id="drawer-meta"></div>
+      </div>
+      <div id="drawer-content" class="drawer-body"></div>
+    </section>
+
+    <!-- Bottom CAD Status Bar -->
+    <footer id="status-bar">
+      <div class="status-metrics">
+        <span class="st-item"><b>&#x394;X:</b> <span id="st-dx">0.000</span></span>
+        <span class="st-item"><b>&#x394;Y:</b> <span id="st-dy">0.000</span></span>
+        <span class="st-item"><b>L:</b> <span id="st-len">0.000</span></span>
+        <span class="st-item"><b>Angle:</b> <span id="st-ang">0.0&deg;</span></span>
+        <span class="st-item"><b>Cursor:</b> <span id="st-cursor">(0.000, 0.000)</span></span>
+        <span class="st-item st-hint" id="st-snap-info">Ready</span>
+      </div>
+
+      <div class="status-controls">
+        <button id="btn-snap-toggle" class="st-btn active" title="Toggle Grid &amp; Geometry Snapping">Snap: ON</button>
+        <span class="st-grid-lbl" id="st-grid-step">Grid: 0.5 m</span>
+        <label class="st-unit-wrap" title="Switch Display &amp; Input Units">
+          <span>Units:</span>
+          <select id="unit-select" class="st-select">
+            <option value="kN_m">kN, m</option>
+            <option value="tonf_m">tonf, m</option>
+            <option value="kgf_cm">kgf, cm</option>
+            <option value="kip_ft">kip, ft</option>
+          </select>
+        </label>
+      </div>
+    </footer>
+  </div>
+
+  <script src="units.js"></script>
+  <script src="sections.js"></script>
+  <script src="solver.js"></script>
+  <script src="canvas.js"></script>
+  <script src="ui.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
